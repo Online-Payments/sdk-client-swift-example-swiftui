@@ -592,7 +592,7 @@
 			repositoryURL = "https://github.com/wl-online-payments-direct/sdk-client-swift";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 5.0.1;
+				minimumVersion = 5.2.1;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

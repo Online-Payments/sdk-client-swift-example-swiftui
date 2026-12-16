@@ -14,7 +14,7 @@ import UIKit
 import OnlinePaymentsKit
 
 struct AppConstants {
-    static let applicationIdentifier = "SwiftUI Example Application/v1.2.1"
+    static let applicationIdentifier = "SwiftUI Example Application/v1.2.2"
 
     // Constants used for saving input to UserDefaults
     static let clientSessionId = "ClientSessionId"

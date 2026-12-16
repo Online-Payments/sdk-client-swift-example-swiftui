@@ -95,7 +95,7 @@ struct PaymentItemsOverviewScreen: View {
 
     // MARK: - Views
     private var accountsOnFileList: some View {
-        ForEach(viewModel.accountOnFileRows, id: \.paymentProductIdentifier) { aof in
+        ForEach(viewModel.accountOnFileRows, id: \.accountOnFileIdentifier) { aof in
             PaymentItemListRowView(image: aof.logo, text: aof.name)
                 .onTapGesture(perform: {
                     viewModel.didSelect(item: aof, isAccountOnFile: true)

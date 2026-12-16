@@ -190,23 +190,6 @@ extension CardProductScreen {
             }
         }
 
-        private func fieldIsPartOfAccountOnFile(paymentProductFieldId: String) -> Bool {
-            return accountOnFile?.getValue(id: paymentProductFieldId) != nil
-        }
-
-        private func fieldIsReadOnly(paymentProductField: PaymentProductField?) -> Bool {
-            let fieldId = paymentProductField?.id ?? ""
-            guard !fieldId.isEmpty else {
-                return false
-            }
-            
-            if !fieldIsPartOfAccountOnFile(paymentProductFieldId: fieldId) {
-                return false
-            }
-            
-            return !(accountOnFile?.isWritable(id: fieldId) ?? true)
-        }
-
         func placeholder(forField paymentProductField: PaymentProductField?) -> String {
             guard let paymentProductField else {
                 return ""
@@ -252,14 +235,25 @@ extension CardProductScreen {
             }
         }
 
-        private func validateFields() {
-            // Credit card number should not be validated when using an account on file,
-            // since the value cannot be modified
-            if accountOnFile == nil { validateCard()}
-            if hasExpiryDateField { validateExpiryDate() }
-            if hasCvvField { validateCVV() }
-            if hasSecurityCodeField { validateSecurityCode() }
-            if hasCardHolderField { validateCardHolderName() }
+        private func setErrors(validationErrors: [ValidationErrorMessage]) {
+            cardError = errorMessage(forField: cardField, validationErrors: validationErrors)
+            expiryDateError = errorMessage(forField: expiryDateField, validationErrors: validationErrors)
+            cvvError = errorMessage(forField: cvvField, validationErrors: validationErrors)
+            securityCodeError = errorMessage(forField: securityCodeField, validationErrors: validationErrors)
+            cardHolderError = errorMessage(forField: cardHolderField, validationErrors: validationErrors)
+        }
+
+        private func errorMessage(
+            forField paymentProductField: PaymentProductField?,
+            validationErrors: [ValidationErrorMessage]
+        ) -> String? {
+            guard let paymentProductField else {
+                return nil
+            }
+
+            return getErrorMessage(
+                validationErrors: validationErrors.filter { $0.paymentProductFieldId == paymentProductField.id }
+            )
         }
 
         private func validateCard() {
@@ -274,9 +268,7 @@ extension CardProductScreen {
         }
 
         private func validateExpiryDate() {
-            guard let expiryDateField,
-                  !fieldIsReadOnly(paymentProductField: expiryDateField)
-            else {
+            guard let expiryDateField else {
                 return
             }
 
@@ -287,8 +279,7 @@ extension CardProductScreen {
         }
 
         private func validateCVV() {
-            guard let cvvField,
-                  !fieldIsReadOnly(paymentProductField: cvvField) else {
+            guard let cvvField else {
                 return
             }
 
@@ -298,8 +289,7 @@ extension CardProductScreen {
         }
 
         private func validateSecurityCode() {
-            guard let securityCodeField,
-                  !fieldIsReadOnly(paymentProductField: securityCodeField) else {
+            guard let securityCodeField else {
                 return
             }
 
@@ -312,9 +302,7 @@ extension CardProductScreen {
         }
 
         private func validateCardHolderName() {
-            guard let cardHolderField,
-                  cardHolderField.dataRestrictions.isRequired,
-                  !fieldIsReadOnly(paymentProductField: cardHolderField) else {
+            guard let cardHolderField else {
                 return
             }
 
@@ -342,8 +330,6 @@ extension CardProductScreen {
                     accountOnFile: accountOnFile,
                     tokenize: self.tokenize
                 )
-
-            _ = Array(fieldValues.keys)
 
             do {
                 for (key, value) in fieldValues {
@@ -393,8 +379,7 @@ extension CardProductScreen {
             let fieldId = cardField?.id ?? ""
             let value = accountOnFile.getValue(id: fieldId) ?? ""
             self.setFieldValue(value: value, forField: cardField, updatePaymentRequestFieldValues: false)
-            // Always disable credit card field when using an account on file, the card number should never be modified
-            cardFieldEnabled = false
+            cardFieldEnabled = accountOnFile.isWritable(id: fieldId)
         }
 
         private func setExpiryDateFieldAccountOnFile(accountOnFile: AccountOnFile) {
@@ -413,23 +398,23 @@ extension CardProductScreen {
 
         // MARK: - Actions
         func pay() {
-            self.paymentRequest = self.createPaymentRequest()
+            self.tokenize = rememberPaymentDetails
 
-            validateFields()
+            let paymentRequest = self.createPaymentRequest()
+            self.paymentRequest = paymentRequest
 
-            guard cardError == nil &&
-                    expiryDateError == nil &&
-                    cvvError == nil &&
-                    securityCodeError == nil &&
-                    cardHolderError == nil
-            else {
-                liveValidationEnabled = true
+            let validationResult: ValidationResult
+            do {
+                validationResult = try paymentRequest.validate()
+            } catch {
+                showAlert(text: error.localizedDescription)
                 return
             }
 
-            self.tokenize = rememberPaymentDetails
+            liveValidationEnabled = true
+            setErrors(validationErrors: validationResult.errors)
 
-            guard let paymentRequest = self.paymentRequest else {
+            guard validationResult.isValid else {
                 return
             }
 
